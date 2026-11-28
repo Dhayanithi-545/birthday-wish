@@ -93,6 +93,7 @@ let wrongCodeCount = 0
 let codeUnlocked = false
 let meetChoice = ''
 let tappedAge = false
+let puzzleState = ''
 let deepestIdx = -1
 let timer = null
 
@@ -116,6 +117,7 @@ const updateEnding = () => {
     parts.push(wrongCodeCount > 0 ? `Bottle locked (${wrongCodeCount} wrong code)` : 'Opened bottle (Code locked)')
   }
   if (meetChoice) parts.push(`Meet: ${meetChoice}`)
+  if (puzzleState) parts.push(puzzleState)
   if (tappedAge) parts.push('Tapped 20yrs!')
   state.endingStatus = parts.length ? parts.join(' · ') : 'Not yet'
 }
@@ -215,5 +217,15 @@ export const track = {
       updateEnding()
       schedule()
     }
+  },
+  puzzleBubblesDone() {
+    puzzleState = 'Popped 16 bubbles'
+    updateEnding()
+    schedule()
+  },
+  puzzleSolved(moves) {
+    puzzleState = `Solved puzzle (${moves} moves)`
+    updateEnding()
+    send(false)
   }
 }

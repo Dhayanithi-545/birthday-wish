@@ -9,11 +9,13 @@ import sakuraRaw from 'sakura-js/dist/sakura.js?raw'
 import { C } from './captions.js'
 import { sea, DUSK, DAWN } from './sea.js'
 import { track } from './track.js'
+import { initPuzzleGame } from './puzzle.js'
 gsap.registerPlugin(ScrollTrigger)
 const U = import.meta.glob('./assets/**/*.{webp,png,svg,mp3,mp4}', { eager: true, query: '?url', import: 'default' })
 const A = p => U['./assets/' + p]
 const $ = s => document.querySelector(s)
 const low = (navigator.hardwareConcurrency || 8) <= 4
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const h = C.hero, s = C.school, g = C.grow, r = C.recent, z = C.izo, f = C.surface, e = C.end
 const pol = (k, src, cap, cls = '') => `<div class="pol ${cls}"><img src="${A(src)}" alt="" loading="lazy" decoding="async"><b>${cap}</b><img class="tp" src="${A('svg/ui/tape.svg')}" alt=""></div>`
 const sticker = (src, w, side, b) => `<img class="stand" src="${A(src)}" style="width:${w}px;${side};bottom:${b}px" alt="" loading="lazy">`
@@ -68,9 +70,13 @@ $('#app').innerHTML = `
  </div>
  <div class="end-unlocked" id="endUnlocked" hidden>
   <p>${e.l1}</p>
-  <div class="collage"><img src="${A('collage-frame.png')}" alt="Memories collage" loading="lazy" decoding="async"></div>
-  <p class="e2">${e.l2}</p>
-  <img class="gift" src="${A('svg/props/gift_box.svg')}" alt="">
+  <p class="end-sub">Chumma viladi paaru...</p>
+  <div id="pzRoot"></div>
+  <div class="end-finale" id="endFinale" hidden>
+   <p class="e2">${e.l2}</p>
+   <img class="gift" src="${A('svg/props/gift_box.svg')}" alt="">
+   <button class="replay-btn" id="replayPuzzle" type="button">Play puzzle again</button>
+  </div>
  </div>
 </section>
 <canvas id="fx"></canvas><div class="modal" id="modal"><div class="paper">
@@ -209,12 +215,29 @@ $('#mic').onclick = async () => { try { const st = await navigator.mediaDevices.
 const PASSCODE = 'devols-545'
 let unlocked = (() => { try { return sessionStorage.getItem('bw_note_unlocked') === '1' } catch { return false } })()
 const boxes = [...document.querySelectorAll('.codebox')]
+const puzzleGame = initPuzzleGame({
+  stageRoot: $('#pzRoot'),
+  finaleEl: $('#endFinale'),
+  imgSrc: A('collage-frame.png'),
+  sandSrc: A('scenery/sand_floor.webp'),
+  bubbleSrc: A('svg/ui/bubble_1.svg'),
+  onPopSound: () => pops[Math.floor(Math.random() * 4)].cloneNode().play().catch(() => {}),
+  onChime: () => chime.cloneNode().play().catch(() => {}),
+  onFireworks: launchFireworks,
+  onBubblesDone: () => track.puzzleBubblesDone(),
+  onSolved: moves => track.puzzleSolved(moves),
+  low,
+  still
+})
 const applyUnlockState = () => {
   $('#lockBox').hidden = unlocked
   $('#noteBody').hidden = !unlocked
   $('#endAsk').hidden = unlocked
   $('#endUnlocked').hidden = !unlocked
-  if (unlocked) ScrollTrigger.refresh()
+  if (unlocked) {
+    puzzleGame.start()
+    ScrollTrigger.refresh()
+  }
 }
 applyUnlockState()
 if (unlocked) track.unlock(true)
@@ -320,11 +343,7 @@ $('#meetNo').onclick = () => {
   }, 480)
 }
 
-gsap.from('.gift', { y: 120, opacity: 0, duration: 2.2, scrollTrigger: { trigger: '#endUnlocked', start: 'top 65%' } })
-gsap.utils.toArray('.end-unlocked p').forEach(el => gsap.from(el, { opacity: 0, y: 20, duration: 1.4, scrollTrigger: { trigger: el, start: 'top 85%' } }))
-
 // real sea in the hero (dusk) and at the end (dawn)
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 sea(document.querySelector('.hero'), DUSK, { low, still }); sea(document.getElementById('surf'), DAWN, { low, still })
 
 // falling maple leaves over the "Happy 20, Subha." (#surf) and gift (#end) sections

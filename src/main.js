@@ -202,7 +202,12 @@ const launchFireworks = (durationMs = 8500, rockets = 4) => {
 }
 const done = (method = 'Hold') => { if (blown) return; blown = true; track.candles(method); document.querySelectorAll('.fl').forEach(x => { x.classList.remove('lean'); x.classList.add('out'); const w = document.createElement('b'); w.className = 'smoke'; w.style.left = x.style.left; $('.cake').append(w) }); burst(); launchFireworks(8500, 4); mb.play().catch(() => {}); setVol(.12)
   $('#st').textContent = f.after; $('#ask').style.opacity = 0; $('#blow').style.display = $('#mic').style.display = 'none'
-  setTimeout(() => { $('#bottle').classList.add('up'); chime.play().catch(() => {}) }, 2500) }
+  setTimeout(() => {
+    const btl = $('#bottle')
+    btl.classList.add('up')
+    chime.play().catch(() => {})
+    if (!still) setTimeout(() => partySparkles(btl, { count: partyRange(18, 28), size: 22, colors: ['#fff6cf', '#efc474', '#9ccfc4', '#ec9a78'] }), 350)
+  }, 600) }
 let ht; const bl = $('#blow')
 bl.onpointerdown = e => { e.preventDefault(); try { bl.setPointerCapture(e.pointerId) } catch {} document.querySelectorAll('.fl').forEach(x => x.classList.add('lean')); navigator.vibrate?.(8); ht = setTimeout(() => done('Hold'), 900) }
 const rel = () => { clearTimeout(ht); if (!blown) document.querySelectorAll('.fl').forEach(x => x.classList.remove('lean')) }
@@ -346,10 +351,11 @@ $('#meetNo').onclick = () => {
 // real sea in the hero (dusk) and at the end (dawn)
 sea(document.querySelector('.hero'), DUSK, { low, still }); sea(document.getElementById('surf'), DAWN, { low, still })
 
-// falling maple leaves over the "Happy 20, Subha." (#surf) and gift (#end) sections
+// falling maple leaves over the starting hero (.hero), "Happy 20, Subha." (#surf), and gift (#end) sections
 if (!still) {
   const leafOpts = { shapes: ['maple'], count: low ? 18 : 28, size: [16, 30], speed: [0.6, 1.4], wind: [-0.4, 0.7], opacity: 0.9, autoStart: false }
   const leafMap = new Map([
+    [$('.hero'), new FallingLeaves({ ...leafOpts, count: low ? 16 : 24, opacity: 0.88, container: $('.hero'), zIndex: 3 })],
     [$('#surf'), new FallingLeaves({ ...leafOpts, container: $('#surf'), zIndex: 3 })],
     [$('#end'), new FallingLeaves({ ...leafOpts, container: $('#end'), zIndex: 2 })]
   ])

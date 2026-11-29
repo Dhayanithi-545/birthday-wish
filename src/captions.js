@@ -11,7 +11,7 @@ export const C = {
           cap: { blurpink: "Nee dhan ma idhu", friends_street: "Nithya bday apo", film_frame_1: "Aesthetic", film_frame_2: "Aesthetic",
                  film_frame_3_crop: "Idhuvum aesthetic", dog_friends: "Un college la" },
           bubbles: ["Friends maarum, friendship maaradhu."] },
-  recent: { age: 19, title: "Rose kita introduce pannunga enna", sub: "Enaku therinju Rose dhan unnoda Best friend uh, right ah? vera yaaravthu irukangala?",
+  recent: { age: 19, title: "Rose", sub: "Enaku therinju Rose dhan unnoda Best friend uh, right ah? vera yaaravthu irukangala?",
             cap: { two_girls_lying: "Rose epdi irukanga?", saree_selfie: "Saree day", sea_back: "By the sea" },
             bubbles: ["Kadal maadhiri — calm-a, deep-a."] },
   izo: { title: "Izo", line: "Enaku Izo kanama pona kadhaiya clear ah soldra nee...", small: "" },   // Izo = her cat, passed away 2-3 years ago. Handle gently.

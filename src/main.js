@@ -1,6 +1,7 @@
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { FallingLeaves } from 'falling-leaves'
+import { createFallingSeason } from 'falling-seasons'
 import confetti from 'canvas-confetti'
 import { confetti as partyConfetti, sparkles as partySparkles, range as partyRange } from 'party-js'
 import { Fireworks } from 'fireworks-js'
@@ -364,6 +365,57 @@ if (!still) {
     if (fx) e.isIntersecting ? fx.start() : fx.stop()
   }), { threshold: 0 })
   leafMap.forEach((_, el) => el && leafIO.observe(el))
+
+  // falling-seasons: soft underwater sea-snow during descent
+  const descEl = $('.descwrap')
+  if (descEl) {
+    const descFx = createFallingSeason(descEl, { season: 'winter', fullScreen: false, count: low ? 26 : 46, size: [2, 6], speed: 0.45, wind: 0.1, opacity: 0.48, zIndex: 2 })
+    descFx.stop()
+    new IntersectionObserver(es => (es[0].isIntersecting ? descFx.start() : descFx.stop()), { threshold: 0 }).observe(descEl)
+  }
+
+  // pure golden glowing orbs alone in "Rose kita introduce pannunga enna" (#recent)
+  const recentEl = $('#recent')
+  if (recentEl) {
+    const gc = document.createElement('canvas')
+    gc.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2'
+    recentEl.appendChild(gc)
+    const gctx = gc.getContext('2d')
+    let gw = 0, gh = 0, graf = 0, gOn = false
+    const orbs = Array.from({ length: low ? 24 : 38 }, () => ({
+      x: Math.random(), y: Math.random(), r: 3 + Math.random() * 6,
+      vx: (Math.random() - 0.5) * 0.00025, vy: -0.00018 - Math.random() * 0.00035,
+      ph: Math.random() * Math.PI * 2, sp: 0.018 + Math.random() * 0.025
+    }))
+    const resizeGlow = () => {
+      const dpr = Math.min(2, devicePixelRatio || 1)
+      gw = recentEl.clientWidth; gh = recentEl.offsetHeight
+      gc.width = Math.round(gw * dpr); gc.height = Math.round(gh * dpr)
+      gctx?.setTransform(dpr, 0, 0, dpr, 0, 0)
+    }
+    new ResizeObserver(resizeGlow).observe(recentEl); resizeGlow()
+    const drawGlow = () => {
+      if (!gOn || !gctx) return
+      gctx.clearRect(0, 0, gw, gh)
+      for (const o of orbs) {
+        o.x = (o.x + o.vx + 1) % 1; o.y = (o.y + o.vy + 1) % 1; o.ph += o.sp
+        const alpha = 0.28 + 0.58 * (0.5 + 0.5 * Math.sin(o.ph))
+        const px = o.x * gw, py = o.y * gh, rad = o.r * (1.8 + 0.4 * Math.sin(o.ph))
+        const grad = gctx.createRadialGradient(px, py, 0, px, py, rad)
+        grad.addColorStop(0, `rgba(255, 246, 207, ${alpha})`)
+        grad.addColorStop(0.4, `rgba(239, 196, 116, ${alpha * 0.6})`)
+        grad.addColorStop(1, 'rgba(239, 196, 116, 0)')
+        gctx.fillStyle = grad
+        gctx.beginPath(); gctx.arc(px, py, rad, 0, Math.PI * 2); gctx.fill()
+      }
+      graf = requestAnimationFrame(drawGlow)
+    }
+    new IntersectionObserver(es => {
+      gOn = es[0].isIntersecting
+      if (gOn) { cancelAnimationFrame(graf); graf = requestAnimationFrame(drawGlow) }
+      else cancelAnimationFrame(graf)
+    }, { threshold: 0 }).observe(recentEl)
+  }
 
   // sakura-js cherry blossom petals in the #izo tribute section
   const Sakura = new Function(sakuraRaw + '; return Sakura;')()

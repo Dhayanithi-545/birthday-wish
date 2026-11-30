@@ -5,7 +5,7 @@ export const C = {
           sub: "Unakku kadal pudikum la? Ulla poi paaru", btn: "Polam ", hint: "sound on pannikonga" },
   descent: ["Keela… innum keela.", "Inum knjm keezha polam", "BPS school ah papom."],
   school: { age: 13, title: "School days", sub: "Enaku BPS school romba pudikum pa",
-            cap: { classroom_group: "Math's sir bday apo", school_crop: "Haritha kuda pesriya?", cinema_group: "Movie day", stairs_group: "Idhan nama 10th class, nyabagam iruka?", bus_selfie: "..." },
+            cap: { classroom_group: "Math's sir bday apo", school_crop: "Haritha kuda pesriya?", cinema_group: "Movie day", stairs_group: "10th class la nyabagam iruka?", bus_selfie: "..." },
             bubbles: ["Bell adicha odane start.", "Chalk dust, bench, tiffin box.", "Antha simple naatkal… nalla naatkal."] },
   grow: { age: 16, title: "Growing up", sub: "Sorry, un insta la irundhu photo eduthathuku.", hint: "swipe →",
           cap: { blurpink: "Nee dhan ma idhu", friends_street: "Nithya bday apo", film_frame_1: "Aesthetic", film_frame_2: "Aesthetic",

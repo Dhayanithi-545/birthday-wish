@@ -56,6 +56,8 @@ const getVisitor = () => {
   }
 }
 
+const baseVisitor = getVisitor()
+
 const getSource = () => {
   const params = new URLSearchParams(location.search)
   const tag = params.get('from') || params.get('ref') || params.get('for')
@@ -77,53 +79,138 @@ const getSource = () => {
   return tag ? `${ref} (${tag})` : ref
 }
 
-const formatDuration = ms => {
-  const s = Math.max(0, Math.round(ms / 1000))
-  if (s < 5) return 'Just opened'
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`
-}
-
 const startedAt = Date.now()
 const visitId = `${startedAt.toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+
+const formatElapsed = ms => {
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m ${s % 60}s`
+  const h = Math.floor(m / 60)
+  return `${h}h ${m % 60}m`
+}
+
+const fmtDateTime = ts => {
+  const d = new Date(ts)
+  const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+  return `${date}, ${time}`
+}
+
+const fmtShortTime = ts => {
+  const d = new Date(ts)
+  const sameDay = d.toDateString() === new Date(startedAt).toDateString()
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+  return sameDay ? time : `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${time}`
+}
 
 let bubbleCount = 0
 let candleMethod = ''
 let bottleOpened = false
-let wrongCodeCount = 0
 let codeUnlocked = false
+const codeAttempts = []
 let meetChoice = ''
 let tappedAge = false
 let puzzleState = ''
 let deepestIdx = -1
 let timer = null
 
+let activeMs = 0
+let visibleSince = document.visibilityState === 'hidden' ? null : startedAt
+let hiddenAt = document.visibilityState === 'hidden' ? startedAt : null
+let tabVisits = 1
+const visitLog = [{ type: 'open', at: startedAt }]
+let lastLeftAt = null
+
 const state = {
   visitId,
-  timeSpent: 'Just opened',
+  timeSpent: `Just opened · Opened ${fmtDateTime(startedAt)}`,
   device: getDevice(),
-  visitor: getVisitor(),
+  visitor: baseVisitor,
   openedFrom: getSource(),
   diveStatus: 'Still on Cover',
   section: '1/8 · Cover Page',
   bubbles: 'None yet',
-  endingStatus: 'Not yet'
+  endingStatus: 'Not yet',
+  codeTries: 0,
+  codesEntered: 'None',
+  tabVisits: 1,
+  visitTimes: `1: Opened ${fmtDateTime(startedAt)}`,
+  lastActiveAt: fmtDateTime(startedAt)
+}
+
+const getActiveMs = () => activeMs + (visibleSince !== null ? Date.now() - visibleSince : 0)
+
+const updateVisitFields = () => {
+  const active = getActiveMs()
+  const dur = active < 5000 && tabVisits === 1 ? 'Just opened' : formatElapsed(active)
+  const openStr = fmtDateTime(startedAt)
+  const returns = visitLog.filter(v => v.type === 'back')
+
+  state.tabVisits = tabVisits
+  state.lastActiveAt = fmtDateTime(Date.now())
+  state.visitTimes = visitLog
+    .map((v, i) => v.type === 'open'
+      ? `1: Opened ${fmtDateTime(v.at)}`
+      : `${i + 1}: Back ${fmtShortTime(v.at)} (away ${formatElapsed(v.awayMs)})`)
+    .join(' | ')
+
+  state.visitor = tabVisits > 1 ? `${baseVisitor} (${tabVisits}x in tab)` : baseVisitor
+
+  const parts = [`${dur} · Opened ${openStr}`]
+  if (returns.length) {
+    parts.push(`Back ${returns.map(r => fmtShortTime(r.at)).join(', ')}`)
+  }
+  if (visibleSince === null && lastLeftAt) {
+    parts.push(`Left ${fmtShortTime(lastLeftAt)}`)
+  }
+  state.timeSpent = parts.join(' · ')
+}
+
+const formatCodeSummary = () => {
+  const counts = new Map()
+  for (const a of codeAttempts) {
+    const prev = counts.get(a.code)
+    if (prev) {
+      prev.count += 1
+      prev.ok = prev.ok || a.ok
+    } else {
+      counts.set(a.code, { count: 1, ok: a.ok })
+    }
+  }
+  return [...counts.entries()]
+    .map(([code, info]) => `"${code}"${info.count > 1 ? ` ×${info.count}` : ''} ${info.ok ? '✓' : '✗'}`)
+    .join(', ')
 }
 
 const updateEnding = () => {
   const parts = []
   if (candleMethod) parts.push(`Blew candles (${candleMethod})`)
-  if (codeUnlocked) parts.push('Unlocked note (devols-545)')
-  else if (bottleOpened) {
-    parts.push(wrongCodeCount > 0 ? `Bottle locked (${wrongCodeCount} wrong code)` : 'Opened bottle (Code locked)')
+  const totalTries = codeAttempts.length
+  const summary = totalTries ? formatCodeSummary() : ''
+  const triesLabel = `${totalTries} ${totalTries === 1 ? 'try' : 'tries'}`
+  if (codeUnlocked) {
+    parts.push(totalTries
+      ? `Unlocked note (${triesLabel}: ${summary})`
+      : 'Unlocked note (devols-545 · cached)')
+  } else if (bottleOpened || totalTries > 0) {
+    parts.push(totalTries
+      ? `Bottle locked (${triesLabel}: ${summary})`
+      : 'Opened bottle (Code locked)')
   }
   if (meetChoice) parts.push(`Meet: ${meetChoice}`)
   if (puzzleState) parts.push(puzzleState)
   if (tappedAge) parts.push('Tapped 20yrs!')
   state.endingStatus = parts.length ? parts.join(' · ') : 'Not yet'
+  state.codeTries = totalTries
+  state.codesEntered = totalTries
+    ? codeAttempts.map((a, i) => `${i + 1}. "${a.code}" (${a.ok ? 'OK' : 'WRONG'} @ ${a.at})`).join(' | ')
+    : 'None'
 }
 
 const send = (useBeacon = false) => {
-  state.timeSpent = formatDuration(Date.now() - startedAt)
+  updateVisitFields()
   const body = JSON.stringify(state)
   if (useBeacon && navigator.sendBeacon) {
     navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'application/json' }))
@@ -140,6 +227,29 @@ const send = (useBeacon = false) => {
 const schedule = () => {
   clearTimeout(timer)
   timer = setTimeout(() => send(false), 800)
+}
+
+const onLeave = () => {
+  if (visibleSince === null) return
+  const now = Date.now()
+  activeMs += now - visibleSince
+  visibleSince = null
+  hiddenAt = now
+  lastLeftAt = now
+  clearTimeout(timer)
+  send(true)
+}
+
+const onReturn = () => {
+  if (visibleSince !== null) return
+  const now = Date.now()
+  const awayMs = hiddenAt ? now - hiddenAt : 0
+  visibleSince = now
+  hiddenAt = null
+  if (awayMs < 2000) return
+  tabVisits += 1
+  visitLog.push({ type: 'back', at: now, awayMs })
+  send(false)
 }
 
 export const track = {
@@ -167,9 +277,14 @@ export const track = {
     })
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) send(true)
+      if (document.hidden) onLeave()
+      else onReturn()
     })
-    addEventListener('pagehide', () => send(true))
+    document.addEventListener('resume', onReturn)
+    addEventListener('pageshow', e => {
+      if (e.persisted) onReturn()
+    })
+    addEventListener('pagehide', onLeave)
   },
   dive() {
     if (state.diveStatus !== 'Clicked Dive') {
@@ -194,10 +309,11 @@ export const track = {
       send(false)
     }
   },
-  wrongCode() {
-    wrongCodeCount += 1
+  codeAttempt(code, ok) {
+    codeAttempts.push({ code, ok, at: fmtShortTime(Date.now()) })
+    if (ok) codeUnlocked = true
     updateEnding()
-    schedule()
+    send(false)
   },
   unlock(silent = false) {
     if (!codeUnlocked) {

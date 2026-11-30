@@ -313,7 +313,7 @@ export function initPuzzleGame({
       if (solved) return
       clearTimeout(peekTimer)
       peekImg.classList.add('show')
-      peekTimer = setTimeout(() => peekImg.classList.remove('show'), 1000)
+      peekTimer = setTimeout(() => peekImg.classList.remove('show'), 800)
     }
 
     stageRoot.querySelector('#pzHint').onclick = () => {

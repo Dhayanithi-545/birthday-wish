@@ -249,18 +249,23 @@ applyUnlockState()
 if (unlocked) track.unlock(true)
 
 const tryUnlock = () => {
-  const code = boxes.map(b => b.value).join('').toLowerCase()
+  const rawChars = boxes.map(b => b.value)
+  const lastFilled = rawChars.reduce((last, v, i) => (v ? i : last), -1)
+  const enteredCode = lastFilled === -1
+    ? '(empty)'
+    : rawChars.slice(0, lastFilled + 1).map(v => v || ' ').join('')
+  const code = rawChars.join('').toLowerCase()
   if (code === PASSCODE) {
     unlocked = true
     try { sessionStorage.setItem('bw_note_unlocked', '1') } catch {}
-    track.unlock()
+    track.codeAttempt(enteredCode, true)
     applyUnlockState()
     chime.play().catch(() => {})
     confetti({ particleCount: low ? 30 : 55, spread: 80, origin: { y: 0.55 }, zIndex: 70, colors: ['#efc474', '#ec9a78', '#9ccfc4', '#ffb7c5', '#f6efe0'], disableForReducedMotion: true })
     return
   }
-  track.wrongCode()
-  $('#codeErr').textContent = 'wrong code... ketu enter pannu 😅'
+  track.codeAttempt(enteredCode, false)
+  $('#codeErr').textContent = 'wrong code...😅'
   const grid = $('#codeGrid')
   grid.classList.remove('err'); void grid.offsetWidth; grid.classList.add('err')
   navigator.vibrate?.([30, 40, 30])

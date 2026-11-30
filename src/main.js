@@ -83,8 +83,8 @@ $('#app').innerHTML = `
 <canvas id="fx"></canvas><div class="modal" id="modal"><div class="paper">
  <div class="lockbox" id="lockBox">
   <p class="lockhint">chumma unakku bday wish dhan pannirukan perusa onnu irukathunu nenaikiren</p>
-  <p class="lockask">code ketu enter pannu</p>
-  <div class="codegrid" id="codeGrid">${Array.from({ length: 10 }, (_, i) => `<input class="codebox" type="text" maxlength="1" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="code character ${i + 1}">`).join('')}</div>
+  <p class="lockask">password enter pannu</p>
+  <div class="codegrid" id="codeGrid">${Array.from({ length: 10 }, (_, i) => `<input class="codebox" type="text" size="1" maxlength="1" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="code character ${i + 1}">`).join('')}</div>
   <p class="codeerr" id="codeErr"></p>
   <button class="unlockbtn" id="unlockBtn" type="button">Open note</button>
   <button class="closebtn" id="closeLock" type="button">close</button>
@@ -248,6 +248,23 @@ const applyUnlockState = () => {
 applyUnlockState()
 if (unlocked) track.unlock(true)
 
+const modalEl = $('#modal')
+const syncModalViewport = () => {
+  const vv = window.visualViewport
+  if (!vv) {
+    modalEl.style.removeProperty('--vv-top')
+    modalEl.style.removeProperty('--vv-h')
+    return
+  }
+  modalEl.style.setProperty('--vv-top', `${Math.max(0, Math.round(vv.offsetTop))}px`)
+  modalEl.style.setProperty('--vv-h', `${Math.round(vv.height)}px`)
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncModalViewport)
+  window.visualViewport.addEventListener('scroll', syncModalViewport)
+}
+addEventListener('resize', syncModalViewport)
+
 const tryUnlock = () => {
   const rawChars = boxes.map(b => b.value)
   const lastFilled = rawChars.reduce((last, v, i) => (v ? i : last), -1)
@@ -258,14 +275,16 @@ const tryUnlock = () => {
   if (code === PASSCODE) {
     unlocked = true
     try { sessionStorage.setItem('bw_note_unlocked', '1') } catch {}
+    document.activeElement?.blur?.()
     track.codeAttempt(enteredCode, true)
     applyUnlockState()
+    syncModalViewport()
     chime.play().catch(() => {})
     confetti({ particleCount: low ? 30 : 55, spread: 80, origin: { y: 0.55 }, zIndex: 70, colors: ['#efc474', '#ec9a78', '#9ccfc4', '#ffb7c5', '#f6efe0'], disableForReducedMotion: true })
     return
   }
   track.codeAttempt(enteredCode, false)
-  $('#codeErr').textContent = 'wrong code...😅'
+  $('#codeErr').textContent = 'wrong code...😅 Vera edhachu unaku thonura password potu paru'
   const grid = $('#codeGrid')
   grid.classList.remove('err'); void grid.offsetWidth; grid.classList.add('err')
   navigator.vibrate?.([30, 40, 30])
@@ -277,18 +296,18 @@ boxes.forEach((box, idx) => {
     box.value = val
     box.classList.toggle('filled', !!val)
     $('#codeErr').textContent = ''
-    if (val && idx < boxes.length - 1) boxes[idx + 1].focus()
+    if (val && idx < boxes.length - 1) boxes[idx + 1].focus({ preventScroll: true })
     if (boxes.every(b => b.value.length === 1)) tryUnlock()
   }
   box.onkeydown = ev => {
     if (ev.key === 'Backspace' && !box.value && idx > 0) {
       boxes[idx - 1].value = ''
       boxes[idx - 1].classList.remove('filled')
-      boxes[idx - 1].focus()
+      boxes[idx - 1].focus({ preventScroll: true })
     } else if (ev.key === 'ArrowLeft' && idx > 0) {
-      boxes[idx - 1].focus()
+      boxes[idx - 1].focus({ preventScroll: true })
     } else if (ev.key === 'ArrowRight' && idx < boxes.length - 1) {
-      boxes[idx + 1].focus()
+      boxes[idx + 1].focus({ preventScroll: true })
     } else if (ev.key === 'Enter') {
       tryUnlock()
     }
@@ -302,18 +321,36 @@ boxes.forEach((box, idx) => {
       const target = boxes[start + offset]
       if (target) { target.value = ch; target.classList.add('filled') }
     })
-    boxes[Math.min(boxes.length - 1, start + pasted.length - 1)].focus()
+    boxes[Math.min(boxes.length - 1, start + pasted.length - 1)].focus({ preventScroll: true })
     if (boxes.every(b => b.value.length === 1)) tryUnlock()
+  }
+  box.onblur = () => {
+    setTimeout(() => {
+      if (!boxes.includes(document.activeElement)) {
+        syncModalViewport()
+        setTimeout(syncModalViewport, 180)
+      }
+    }, 60)
   }
 })
 
 $('#unlockBtn').onclick = tryUnlock
 $('#bottle').onclick = () => {
-  $('#modal').classList.add('on')
+  syncModalViewport()
+  modalEl.classList.add('on')
   track.bottle()
-  if (!unlocked) setTimeout(() => (boxes.find(b => !b.value) || boxes[0])?.focus(), 120)
+  if (!unlocked) {
+    setTimeout(() => {
+      const target = boxes.find(b => !b.value) || boxes[0]
+      target?.focus({ preventScroll: true })
+      syncModalViewport()
+    }, 180)
+  }
 }
-$('#close').onclick = $('#closeLock').onclick = () => $('#modal').classList.remove('on')
+$('#close').onclick = $('#closeLock').onclick = () => {
+  document.activeElement?.blur?.()
+  modalEl.classList.remove('on')
+}
 
 // meet today? (before code is entered)
 $('#meetYes').onclick = () => {
